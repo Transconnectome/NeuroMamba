@@ -1,0 +1,58 @@
+# Python
+*.pyc
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+neuromamba_env/
+venv/
+.venv/
+.swift_venv/
+
+# Build artifacts
+build/
+dist/
+*.egg
+
+# DeepSpeed / Triton caches
+.triton/
+.deepspeed_env/
+deepspeed*/
+*.deepspeed_env
+
+# Experiment outputs
+wandb/
+.neptune/
+neptune_id/
+logs/
+output/
+mim_pred_sample/
+
+# User config
+configs/wandb.yaml
+
+# Data (large, user-supplied)
+data/
+*.hdf5
+*.h5
+*.nii
+*.nii.gz
+
+# Pretrained checkpoints (large; download from v1.0.0 release)
+pretrained/
+*.ckpt
+*.pt
+!checkpoints/README.md
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Private workspace
+.my_workspace/
+.claude/
+CLAUDE.md

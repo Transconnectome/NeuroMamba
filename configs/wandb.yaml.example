@@ -1,0 +1,11 @@
+# Weights & Biases Configuration
+# Copy this file to wandb.yaml and add your API key
+# Get your API key at: https://wandb.ai/authorize
+
+api_key: YOUR_WANDB_API_KEY_HERE
+
+# Optional: Default project name (can be overridden by --project_name)
+# project: neuromamba
+
+# Optional: Default entity (team/username)
+# entity: your-team-name
