@@ -28,6 +28,32 @@ import mamba_ssm.modules.mamba2 as _nm_mamba2_mod
 _nm_mamba2_mod.causal_conv1d_fn = None
 _nm_mamba2_mod.causal_conv1d_update = None
 del _nm_mamba2_mod
+
+
+class TrainingGatedRMSNorm(nn.Module):
+    """Gate and norm at the end of a Mamba2 block, as in the training code
+    (pjjajal/mamba2-aurora, layers/mamba2.py).
+
+    mamba_ssm.Mamba2 differs from it in two places:
+      - gate: mamba_ssm computes norm(y * silu(z)), the training code
+        norm(z * silu(y)), where y is the SSM output;
+      - eps: mamba_ssm uses 1e-5, the training code the default of
+        torch.nn.RMSNorm. That default is the float32 machine epsilon, also
+        for bf16 input, because torch computes the norm in float32.
+    The parameter keeps its name (`norm.weight`), so the release checkpoints
+    load with strict=True.
+    """
+
+    def __init__(self, norm):
+        super().__init__()
+        self.weight = norm.weight
+
+    def forward(self, y, z=None):
+        if z is not None:
+            y = z * F.silu(y)
+        x = y.float()
+        x = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + torch.finfo(torch.float32).eps)
+        return (x * self.weight).to(y.dtype)
 # ────────────────────────────────────────────────────────────────────────────
 
 class Embedder(nn.Module):
@@ -424,12 +450,16 @@ class FMamba(nn.Module):
         #     with "causal_conv1d ... requires strides ... to be multiples of 8".
         #     The non-fused path (mamba_chunk_scan_combined) is numerically
         #     equivalent and matches the Aurora fork's ssd_minimal_discrete.
+        # The gate and the norm after the SSM are not equivalent to the training
+        # code, so they are replaced below (see TrainingGatedRMSNorm).
         self.mamba_layers = nn.ModuleList(
             [nn.Sequential(RMSNorm(embed_dim),
                            Mamba2(d_model=embed_dim, d_state=d_state, d_conv=d_conv, expand=expand,
                                   headdim=embed_dim, use_mem_eff_path=False),
                            nn.Dropout(dropout)) for _ in range(num_layers)]
         )
+        for layer in self.mamba_layers:
+            layer[1].norm = TrainingGatedRMSNorm(layer[1].norm)
         self.output_layer = nn.Linear(embed_dim, self.embedder.orig_size) if not remove_last_layer else nn.Identity()
         self.norm = RMSNorm(embed_dim)
         self.remove_last_layer = remove_last_layer
